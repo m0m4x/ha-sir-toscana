@@ -4,212 +4,73 @@
 [![HACS validation](https://github.com/m0m4x/ha-sir-toscana/actions/workflows/validate.yml/badge.svg)](https://github.com/m0m4x/ha-sir-toscana/actions/workflows/validate.yml)
 [![hassfest](https://github.com/m0m4x/ha-sir-toscana/actions/workflows/hassfest.yml/badge.svg)](https://github.com/m0m4x/ha-sir-toscana/actions/workflows/hassfest.yml)
 
-Custom integration per Home Assistant per acquisire i **dati in tempo reale della rete meteo-idrologica regionale** pubblicati dal **Servizio Idrologico Regionale (SIR) della Regione Toscana**.
+**SIR CFR Toscana** porta in Home Assistant le misure della rete meteo-idrologica della Regione Toscana. Puoi monitorare più stazioni e scegliere i dati da acquisire per ciascuna, senza chiavi API né configurazione YAML.
 
-L'integrazione acquisisce automaticamente l'elenco delle stazioni disponibili dal portale SIR della Regione Toscana. L'utente seleziona la stazione dal Config Flow e il relativo codice `TOS...` viene memorizzato come identificativo stabile. I valori restituiti dal servizio pubblico SIR vengono quindi esposti come sensori Home Assistant.
+| Tipologia | Misure disponibili |
+| --- | --- |
+| Anemometria | Velocità e direzione del vento |
+| Pluviometria | Precipitazioni cumulate, intervalli di tre ore e tempi di ritorno |
+| Termometria | Temperatura dell’aria |
+| Igrometria | Umidità relativa |
+| Radiometria | Radianza in W/m² |
+| Idrometria | Livello idrometrico e altri dati pubblicati dalla stazione |
+| Nivometria | Altezza della neve |
+| Freatimetria | Livello della falda in metri rispetto al piano campagna |
 
-> **Progetto indipendente e non ufficiale.** Non è sviluppato, approvato o supportato dalla Regione Toscana o dal SIR.
+**Ogni 15 minuti** Home Assistant invia una sola richiesta per stazione, condivisa da tutti i sensori. La frequenza delle rilevazioni dipende dalla stazione e dallo strumento.
 
-## Installazione con HACS
+## Aggiornamento alla 0.3.0
 
-Premi il pulsante seguente per aprire direttamente questo repository in HACS:
+La ricerca delle stazioni passa dalle tabelle HTML a `actions.php?action=list`. L’integrazione unisce il [catalogo generale](https://www.sir.toscana.it/monitoraggio/actions.php?action=list&type_gauge=) agli elenchi di [idrometria](https://www.sir.toscana.it/monitoraggio/actions.php?action=list&type_gauge=idro) e [freatimetria](https://www.sir.toscana.it/monitoraggio/actions.php?action=list&type_gauge=freati), che includono stazioni assenti dall’elenco generale. Le tre richieste avvengono in parallelo solo quando aggiungi una stazione.
+
+**Aggiorna e riavvia Home Assistant.** Le configurazioni esistenti conservano nomi, tipologie selezionate e identificativi delle entità. Le misure continuano a provenire da `actions.php?action=station`. Non occorre aggiungere di nuovo le stazioni.
+
+## Installazione
+
+### HACS
 
 [![Apri SIR CFR Toscana in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=m0m4x&repository=ha-sir-toscana&category=integration)
 
-Dopo aver scaricato l'integrazione da HACS e riavviato Home Assistant, premi:
+1. Apri il repository con il pulsante. Per aggiungerlo a mano, in **HACS → ⋮ → Repository personalizzati** inserisci `https://github.com/m0m4x/ha-sir-toscana` e scegli **Integrazione**.
+2. Scarica **SIR CFR Toscana** e riavvia Home Assistant.
 
-[![Aggiungi SIR CFR Toscana a Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=sir_toscana)
+### Manuale
 
-Il primo pulsante aggiunge/apre il repository in HACS. Il secondo avvia il Config Flow di **SIR CFR Toscana** dopo che la custom integration è stata installata.
-
-## Funzionalità
-
-- configurazione da interfaccia Home Assistant tramite Config Flow;
-- selezione delle tipologie di dati disponibili per ciascuna stazione;
-- elenco delle stazioni acquisito automaticamente dal portale SIR;
-- selezione della stazione tramite menu Home Assistant;
-- nessuna necessità di conoscere o digitare il codice `TOS...`;
-- polling del servizio pubblico SIR ogni 15 minuti;
-- una sola richiesta HTTP per stazione a ogni ciclo di aggiornamento;
-- creazione automatica dei sensori presenti nel JSON della stazione;
-- aggiunta dinamica di nuovi sensori se il SIR introduce nuovi campi nel payload;
-- un dispositivo Home Assistant distinto per ogni stazione;
-- supporto a più stazioni;
-- nomi, unità e device class Home Assistant per le principali grandezze note;
-- nessuna API key richiesta.
-
-## Esempio: Prato Università
-
-Nel Config Flow è possibile selezionare:
-
-```text
-Prato Università — TOS01001205
-```
-
-L'integrazione acquisisce i dati da:
-
-```text
-https://www.sir.toscana.it/monitoraggio/actions.php?action=station&id=TOS01001205
-```
-
-La stazione Prato Università è presente nelle tabelle di monitoraggio SIR per più grandezze meteorologiche.
-
-## Nomi dei sensori
-
-I nomi delle entità seguono il più possibile la terminologia utilizzata nelle visualizzazioni del portale SIR.
-
-Esempi:
-
-```text
-Velocità vento
-Direzione vento
-Temperatura
-Umidità aria
-Radiazione diretta
-Precipitazioni cumulate 15 minuti
-Precipitazioni cumulate 1 ora
-Precipitazioni cumulate 3 ore
-Precipitazioni cumulate 6 ore
-Precipitazioni cumulate 12 ore
-Precipitazioni cumulate 24 ore
-Precipitazioni cumulate 36 ore
-Tempo di ritorno precipitazione 1 ora
-Precipitazioni step 00–03 (24 h)
-```
-
-I timestamp vengono esposti come entità diagnostiche, ad esempio:
-
-```text
-Data rilevazione vento
-Data rilevazione temperatura
-Data rilevazione umidità aria
-Data rilevazione precipitazioni
-```
-
-I campi tecnici `id` e `speed_label` non vengono creati come entità.
+Scarica lo ZIP dei sorgenti dall’[ultima release](https://github.com/m0m4x/ha-sir-toscana/releases/latest). Copia la cartella `custom_components/sir_toscana` sotto `/config/custom_components/`. Verifica che il percorso sia `/config/custom_components/sir_toscana/manifest.json` e riavvia Home Assistant.
 
 ## Configurazione
 
-1. Aprire **Impostazioni → Dispositivi e servizi → Aggiungi integrazione**.
-2. Cercare **SIR CFR Toscana**.
-3. Selezionare la stazione desiderata dall'elenco.
+[![Aggiungi SIR CFR Toscana a Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=sir_toscana)
 
-Ogni voce mostra il nome pubblicato dal SIR e il relativo codice identificativo:
+1. Apri **Impostazioni → Dispositivi e servizi → Aggiungi integrazione** e cerca **SIR CFR Toscana**.
+2. Cerca per nome, comune, sigla della provincia o codice SIR. Seleziona una voce dall’elenco e premi **Invia**. Per le stazioni omonime verifica il codice `TOS…`.
+3. Scegli almeno una tipologia e premi **Invia**. Home Assistant preseleziona tutte quelle disponibili per la stazione.
+4. Ripeti la procedura per ogni altra stazione. Ogni stazione corrisponde a un dispositivo.
 
-```text
-Prato Università — TOS01001205
-```
+| Scelta della stazione | Selezione delle misure |
+| --- | --- |
+| ![Prato Università con comune, provincia e codice SIR](https://raw.githubusercontent.com/m0m4x/ha-sir-toscana/main/docs/images/config-flow-station.png) | ![Le quattro tipologie disponibili per Prato Università](https://raw.githubusercontent.com/m0m4x/ha-sir-toscana/main/docs/images/config-flow-data-types.png) |
 
-![Selezione della stazione SIR CFR Toscana](docs/images/config-flow-station.png)
+## Come leggere i sensori
 
-Il codice viene salvato internamente come identificativo stabile della stazione, mentre il nome pubblicato dal SIR viene utilizzato come nome del dispositivo Home Assistant.
+Per [Prato Università](https://www.sir.toscana.it/monitoraggio/actions.php?action=station&id=TOS01001205), selezionando vento, temperatura e umidità, ottieni quattro misure e tre sensori diagnostici. Il vento ha due misure, velocità e direzione, con la stessa ora di rilevazione.
 
-### Selezione delle tipologie di dati
+<img src="https://raw.githubusercontent.com/m0m4x/ha-sir-toscana/main/docs/images/device-overview.png" width="460" alt="Misure e orari di rilevazione di Prato Università">
 
-Dopo la scelta della stazione, il Config Flow interroga il relativo endpoint SIR e propone **tutte le macro-tipologie supportate effettivamente presenti nel payload**.
+- In **Diagnostica** trovi la data e l’ora dell’ultima misura di ciascuno strumento. Il SIR pubblica i [dati di monitoraggio](https://www.sir.toscana.it/termometria-pub) in ora solare e senza validazione. L’integrazione mantiene l’orario della fonte.
+- Lo stato **Sconosciuto** indica che nella risposta della stazione manca il valore o il campo. L’integrazione non ripropone la misura precedente. Anche la data convenzionale del 1° gennaio 1970 viene ignorata.
+- Lo stato **Non disponibile** indica che l’aggiornamento della stazione è fallito. Home Assistant riprova al ciclo successivo.
 
-![Selezione delle tipologie di dati SIR](docs/images/config-flow-data-types.png)
+I sensori seguono i campi della singola stazione. Eventuali nuovi campi delle tipologie scelte vengono aggiunti automaticamente. Alcune elaborazioni visibili nelle tabelle del portale possono mancare nella risposta della stazione.
 
-Le tipologie gestite sono:
+## Risoluzione dei problemi
 
-- `anemo` — Anemometria / vento;
-- `radio` — Radiometria / radianza, in `W/m²`;
-- `pluvio` — Pluviometria / precipitazioni;
-- `termo` — Termometria / temperatura;
-- `igro` — Igrometria / umidità relativa;
-- `idro` — Idrometria / livelli e portate;
-- `nivo` — Nivometria / neve.
+Se compare l’avviso **L’elenco è parziale**, puoi selezionare le stazioni già caricate. Se la tua manca, chiudi e riapri la configurazione per ricaricare gli elenchi. Una stazione presente in catalogo può essere temporaneamente priva di misure. Per verificare la risposta del SIR, apri il collegamento a Prato Università e sostituisci il parametro `id` con il codice della tua stazione.
 
-Tutte le tipologie disponibili sono preselezionate; l'utente può deselezionare quelle che non desidera esporre in Home Assistant.
+Se il problema persiste, cerca `custom_components.sir_toscana` in **Impostazioni → Sistema → Registri**. Per [segnalare un problema](https://github.com/m0m4x/ha-sir-toscana/issues), indica le versioni di Home Assistant e dell’integrazione, il codice SIR, la tipologia e l’ora dell’osservazione.
 
-La richiesta HTTP al SIR continua a restituire l'intero payload della stazione. La selezione determina quali sezioni vengono trasformate in entità Home Assistant.
+## Fonti e licenza
 
-Le configurazioni create con versioni precedenti, prive del campo `data_types`, mantengono il comportamento precedente ed espongono tutte le sezioni restituite dal SIR.
+I dati provengono dal [Servizio Idrologico Regionale della Toscana](https://www.sir.toscana.it/). Gli endpoint del portale possono cambiare. Il progetto è indipendente dalla Regione Toscana.
 
-### Dispositivo e sensori
-
-Al termine della configurazione Home Assistant crea un dispositivo distinto per la stazione, con i sensori relativi alle tipologie selezionate e le entità diagnostiche disponibili.
-
-![Esempio del dispositivo SIR CFR Toscana in Home Assistant](docs/images/device-overview.png)
-
-## Aggiornamento dei dati
-
-L'integrazione interroga il servizio pubblico SIR ogni **15 minuti** tramite `DataUpdateCoordinator`.
-
-Tutte le entità della stessa stazione utilizzano lo stesso payload, evitando una richiesta separata per ciascun sensore.
-
-## Origine dei dati
-
-Portale del Servizio Idrologico Regionale:
-
-```text
-https://www.sir.toscana.it/
-```
-
-Tabelle di monitoraggio in tempo reale:
-
-```text
-https://www.sir.toscana.it/monitoraggio/stazioni.php
-```
-
-Endpoint della singola stazione:
-
-```text
-https://www.sir.toscana.it/monitoraggio/actions.php?action=station&id=CODICE_STAZIONE
-```
-
-La ricerca delle stazioni utilizza le tabelle pubbliche verificate per anemometria, pluviometria, termometria, igrometria, idrometria e nivometria.
-
-## Dati in tempo reale e validazione
-
-Il SIR specifica che i dati pubblicati nelle sezioni di monitoraggio sono **acquisiti in tempo reale (ora solare) e non sottoposti a validazione**.
-
-Questi valori non devono quindi essere confusi con eventuali serie storiche successivamente sottoposte a controllo, verifica o validazione dall'ente competente.
-
-L'integrazione mantiene i timestamp nel formato fornito dalla fonte e non attribuisce ai dati un livello di validazione diverso da quello dichiarato dal SIR.
-
-## Sensori dinamici
-
-Il payload JSON viene analizzato senza presupporre che tutte le stazioni dispongano della stessa sensoristica.
-
-Per ogni sezione del JSON della stazione vengono create entità per tutti i valori scalari, ad eccezione dei campi tecnici esclusi esplicitamente (`id` e `speed_label`).
-
-I campi noti ricevono nomi leggibili, unità, device class e icone Home Assistant appropriate. I campi non ancora documentati vengono comunque acquisiti con un nome derivato dalla sezione e dal campo sorgente.
-
-> La versione 0.1.1 considera come dati della stazione il payload JSON restituito da `actions.php?action=station`. Le tabelle riepilogative del portale possono mostrare elaborazioni aggiuntive, come massimi giornalieri o raffiche, che non fanno parte di quel payload e non vengono ancora importate come sensori.
-
-## Installazione manuale
-
-1. Scaricare questo repository.
-2. Copiare:
-
-   ```text
-   custom_components/sir_toscana
-   ```
-
-   dentro:
-
-   ```text
-   /config/custom_components/sir_toscana
-   ```
-
-3. Riavviare Home Assistant.
-4. Aprire **Impostazioni → Dispositivi e servizi → Aggiungi integrazione**.
-5. Cercare **SIR CFR Toscana**.
-6. Selezionare la stazione desiderata.
-
-## Limitazioni
-
-- La disponibilità e la correttezza dei dati dipendono dal servizio pubblico SIR Toscana.
-- Gli endpoint utilizzati sono servizi web pubblici del portale, ma questo progetto non li presenta come API ufficialmente documentate e stabili.
-- Una modifica del portale SIR potrebbe richiedere un aggiornamento dell'integrazione.
-- Per i campi non documentati viene volutamente evitata qualsiasi reinterpretazione del significato o dell'unità di misura.
-- La consultazione nivometrica può essere stagionale secondo le indicazioni pubblicate dal SIR.
-
-## Licenza
-
-MIT.
-
-## Disclaimer
-
-I dati appartengono alle rispettive fonti istituzionali. Questa integrazione è esclusivamente un client non ufficiale per visualizzare in Home Assistant informazioni rese pubblicamente disponibili dal Servizio Idrologico Regionale della Regione Toscana.
+Codice distribuito con [licenza MIT](https://github.com/m0m4x/ha-sir-toscana/blob/main/LICENSE) · [Cronologia delle versioni](https://github.com/m0m4x/ha-sir-toscana/blob/main/CHANGELOG.md)

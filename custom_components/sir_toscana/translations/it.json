@@ -1,15 +1,15 @@
 {
-  "title": "SIR Toscana",
+  "title": "SIR CFR Toscana",
   "config": {
     "step": {
       "user": {
-        "title": "Aggiungi una stazione SIR Toscana",
-        "description": "Seleziona una stazione tra quelle disponibili nelle tabelle di monitoraggio del SIR Toscana.",
+        "title": "Aggiungi una stazione SIR CFR Toscana",
+        "description": "Scegli una stazione della rete meteo-idrologica regionale.",
         "data": {
           "station_id": "Stazione"
         },
         "data_description": {
-          "station_id": "L'elenco viene acquisito automaticamente dal portale SIR Toscana."
+          "station_id": "Cerca per nome, comune, provincia o codice SIR."
         }
       },
       "data_types": {
@@ -22,9 +22,11 @@
     },
     "error": {
       "cannot_connect": "Impossibile comunicare con il portale SIR Toscana. Riprova.",
-      "station_not_found": "La stazione selezionata non è più disponibile nell'elenco SIR.",
+      "station_not_found": "Seleziona una stazione dall’elenco o inserisci un codice SIR presente nel catalogo.",
       "no_supported_data": "La stazione non restituisce nessuna delle tipologie di dati SIR supportate.",
-      "no_data_types_selected": "Seleziona almeno una tipologia di dati."
+      "no_data_types_selected": "Seleziona almeno una tipologia di dati.",
+      "invalid_catalog": "Il SIR ha restituito un elenco di stazioni vuoto o non valido. Riprova.",
+      "incomplete_catalog": "L’elenco è parziale. Se la stazione non compare, riapri la configurazione per riprovare."
     },
     "abort": {
       "already_configured": "Questa stazione SIR è già configurata."
@@ -39,7 +41,8 @@
         "termo": "Termometria — temperatura",
         "igro": "Igrometria — umidità relativa",
         "idro": "Idrometria — livelli e portate",
-        "nivo": "Nivometria — neve"
+        "nivo": "Nivometria — neve",
+        "freati": "Freatimetria — livello della falda"
       }
     }
   }

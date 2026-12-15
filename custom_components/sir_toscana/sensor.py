@@ -17,6 +17,7 @@ from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
     UnitOfIrradiance,
+    UnitOfLength,
     UnitOfPrecipitationDepth,
     UnitOfPressure,
     UnitOfSpeed,
@@ -32,13 +33,12 @@ from .coordinator import SirToscanaCoordinator
 
 SKIPPED_FIELDS = {"id", "speed_label"}
 
-_PLUVIO_STEP_RE = re.compile(
-    r"^CUM(?P<period>24|48)_(?P<start>\d{2})_(?P<end>\d{2})$"
-)
+_PLUVIO_STEP_RE = re.compile(r"^CUM(?P<period>24|48)_(?P<start>\d{2})_(?P<end>\d{2})$")
 
 _SECTION_LABELS = {
     "anemo": "Anemometro",
     "baro": "Barometro",
+    "freati": "Freatimetro",
     "idro": "Idrometro",
     "igro": "Igrometro",
     "nivo": "Nivometro",
@@ -112,6 +112,17 @@ def _metadata(section: str, key: str) -> FieldMetadata:
             SensorDeviceClass.ATMOSPHERIC_PRESSURE,
             SensorStateClass.MEASUREMENT,
             "mdi:gauge",
+        ),
+        ("freati", "date"): FieldMetadata(
+            "Data rilevazione falda",
+            icon="mdi:clock-outline",
+            entity_category=EntityCategory.DIAGNOSTIC,
+        ),
+        ("freati", "value"): FieldMetadata(
+            "Livello falda dal piano campagna",
+            UnitOfLength.METERS,
+            state_class=SensorStateClass.MEASUREMENT,
+            icon="mdi:water-well",
         ),
         ("termo", "date"): FieldMetadata(
             "Data rilevazione temperatura",
@@ -245,9 +256,7 @@ async def async_setup_entry(
     # section returned by the SIR endpoint.
     configured_data_types = entry.data.get(CONF_DATA_TYPES)
     selected_data_types = (
-        set(configured_data_types)
-        if configured_data_types is not None
-        else None
+        set(configured_data_types) if configured_data_types is not None else None
     )
 
     @callback
@@ -259,10 +268,7 @@ async def async_setup_entry(
             if not isinstance(section_data, dict):
                 continue
 
-            if (
-                selected_data_types is not None
-                and section not in selected_data_types
-            ):
+            if selected_data_types is not None and section not in selected_data_types:
                 continue
 
             for key, value in section_data.items():
@@ -335,7 +341,11 @@ class SirToscanaSensor(CoordinatorEntity[SirToscanaCoordinator], SensorEntity):
         if not isinstance(section_data, dict):
             return None
 
-        return _native_value(section_data.get(self._key))
+        # SIR uses the Unix epoch when a station has never reported a reading.
+        value = section_data.get(self._key)
+        if self._key == "date" and value == "01/01/1970 01:00:00":
+            return None
+        return _native_value(value)
 
     @property
     def extra_state_attributes(self) -> dict[str, str]:

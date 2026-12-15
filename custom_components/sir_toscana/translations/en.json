@@ -1,15 +1,15 @@
 {
-  "title": "SIR Toscana",
+  "title": "SIR CFR Toscana",
   "config": {
     "step": {
       "user": {
-        "title": "Add a SIR Toscana station",
-        "description": "Select a station from those available in the SIR Toscana monitoring tables.",
+        "title": "Add a SIR CFR Toscana station",
+        "description": "Choose a station from the regional weather and water monitoring network.",
         "data": {
           "station_id": "Station"
         },
         "data_description": {
-          "station_id": "The list is retrieved automatically from the SIR Toscana website."
+          "station_id": "Search by name, municipality, province or SIR code."
         }
       },
       "data_types": {
@@ -22,9 +22,11 @@
     },
     "error": {
       "cannot_connect": "Unable to communicate with the SIR Toscana website. Try again.",
-      "station_not_found": "The selected station is no longer available in the SIR list.",
+      "station_not_found": "Select a station from the list or enter a SIR code available in the catalog.",
       "no_supported_data": "The station does not return any supported SIR data type.",
-      "no_data_types_selected": "Select at least one data type."
+      "no_data_types_selected": "Select at least one data type.",
+      "invalid_catalog": "SIR returned an empty or invalid station list. Try again.",
+      "incomplete_catalog": "The list is incomplete. If your station is missing, reopen the configuration to try again."
     },
     "abort": {
       "already_configured": "This SIR station is already configured."
@@ -39,7 +41,8 @@
         "termo": "Thermometry — temperature",
         "igro": "Hygrometry — relative humidity",
         "idro": "Hydrometry — levels and flow",
-        "nivo": "Snow measurement — snow depth"
+        "nivo": "Snow measurement — snow depth",
+        "freati": "Groundwater level"
       }
     }
   }

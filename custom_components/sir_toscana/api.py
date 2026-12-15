@@ -1,24 +1,24 @@
-"""HTTP client for SIR Toscana."""
+"""HTTP client for SIR CFR Toscana."""
 
 from __future__ import annotations
 
 import asyncio
 import html
-import json
-import re
+import logging
 from dataclasses import dataclass
 from typing import Any
 
 from aiohttp import ClientError, ClientSession
 
-from .const import REQUEST_TIMEOUT, STATIONS_URL, STATION_TYPES, STATION_URL
-
-_ARRAY_RE = re.compile(
-    r'new\s+Array\(\s*"(?P<id>TOS\d+)"\s*,\s*"(?P<field1>(?:\\.|[^"])*)"'
-    r'(?:\s*,\s*"(?P<field2>(?:\\.|[^"])*)")?',
-    re.IGNORECASE,
+from .const import (
+    CATALOG_GAUGES,
+    CATALOG_TIMEOUT,
+    REQUEST_TIMEOUT,
+    STATION_URL,
+    STATIONS_URL,
 )
-_TRANSPORT_SUFFIX_RE = re.compile(r"\s+\((?:RADIO|GPRS)\)\s*$", re.IGNORECASE)
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class SirToscanaApiError(Exception):
@@ -33,56 +33,70 @@ class SirToscanaInvalidResponseError(SirToscanaApiError):
     """Raised when SIR Toscana returns an invalid response."""
 
 
-class SirToscanaStationNotFoundError(SirToscanaApiError):
-    """Raised when a requested station cannot be found."""
-
-
-class SirToscanaAmbiguousStationError(SirToscanaApiError):
-    """Raised when a station name matches more than one station."""
-
-
 @dataclass(frozen=True, slots=True)
 class SirStation:
-    """A SIR Toscana station."""
+    """A station identified by its SIR code, even when names coincide."""
 
     station_id: str
     name: str
+    municipality: str = ""
+    province: str = ""
+
+    @property
+    def label(self) -> str:
+        """Show the location only in the station picker."""
+        location = self.name
+        if self.municipality and self.municipality.casefold() != self.name.casefold():
+            location += f" — {self.municipality}"
+        if self.province:
+            location += f" ({self.province})"
+        return f"{location} · {self.station_id}"
 
 
-def parse_station_list(
-    text: str,
-    station_type: str | None = None,
-) -> list[SirStation]:
-    """Extract station identifiers and names from a SIR monitoring page."""
+@dataclass(frozen=True, slots=True)
+class SirStationCatalog:
+    """Stations available to this config flow."""
+
+    stations: list[SirStation]
+    incomplete: bool = False
+
+
+def _text(value: Any) -> str:
+    """Trim padding in SIR fields without turning null into a name."""
+    if not isinstance(value, str):
+        return ""
+    return " ".join(html.unescape(value).replace("´", "'").split())
+
+
+def parse_station_list(data: dict[str, Any]) -> SirStationCatalog:
+    """Read the flat records in the SIR featureCollection."""
+    features = data.get("features")
+    if not isinstance(features, list) or not features:
+        raise SirToscanaInvalidResponseError("Missing or empty SIR station list")
+
     stations: list[SirStation] = []
+    for row in features:
+        if not isinstance(row, dict):
+            continue
 
-    for match in _ARRAY_RE.finditer(text):
-        # Hydrometric rows are structured as:
-        # ID, river, station, province, ...
-        # The other supported monitoring tables put the station name
-        # immediately after the ID.
-        raw_name = (
-            match.group("field2")
-            if station_type == "idro" and match.group("field2")
-            else match.group("field1")
-        )
+        station_id = _text(row.get("IDStazione")).upper()
+        name = _text(row.get("Nome"))
+        if not station_id or not station_id.isalnum() or not name:
+            continue
 
-        name = raw_name.replace(r'\"', '"').replace(r"\\", "\\")
         stations.append(
             SirStation(
-                station_id=match.group("id"),
-                name=html.unescape(name).strip(),
+                station_id=station_id,
+                name=name,
+                municipality=_text(row.get("Comune")),
+                province=_text(row.get("Provincia")),
             )
         )
 
-    return stations
+    if not stations:
+        raise SirToscanaInvalidResponseError("No valid SIR stations")
 
-
-def canonical_station_name(value: str) -> str:
-    """Normalize a station name for matching across SIR monitoring tables."""
-    normalized = " ".join(html.unescape(value).casefold().strip().split())
-    normalized = _TRANSPORT_SUFFIX_RE.sub("", normalized)
-    return normalized.strip()
+    return SirStationCatalog(stations, incomplete=len(stations) != len(features))
 
 
 class SirToscanaApi:
@@ -92,97 +106,64 @@ class SirToscanaApi:
         """Initialize the API client."""
         self._session = session
 
-    async def async_get_station_data(self, station_id: str) -> dict[str, Any]:
-        """Return the complete JSON payload for one station."""
-        url = STATION_URL.format(station_id=station_id)
-
+    async def _async_get_json(
+        self, url: str, *, timeout: int = REQUEST_TIMEOUT
+    ) -> dict[str, Any]:
+        """SIR also serves JSON as text/html."""
         try:
-            async with asyncio.timeout(REQUEST_TIMEOUT):
-                response = await self._session.get(url)
-                response.raise_for_status()
-                text = await response.text()
+            async with asyncio.timeout(timeout):
+                async with self._session.get(url) as response:
+                    response.raise_for_status()
+                    data = await response.json(content_type=None)
         except (TimeoutError, ClientError) as err:
-            raise SirToscanaConnectionError from err
-
-        try:
-            data = json.loads(text)
-        except json.JSONDecodeError as err:
-            raise SirToscanaInvalidResponseError from err
+            raise SirToscanaConnectionError(f"SIR request failed: {url}") from err
+        except ValueError as err:
+            raise SirToscanaInvalidResponseError(f"Invalid JSON: {url}") from err
 
         if not isinstance(data, dict) or not data:
-            raise SirToscanaInvalidResponseError
-
+            raise SirToscanaInvalidResponseError(f"Invalid SIR response: {url}")
         return data
 
-    async def async_get_stations(self) -> list[SirStation]:
-        """Discover station names and IDs from public monitoring tables."""
-        stations: dict[str, SirStation] = {}
+    async def async_get_station_data(self, station_id: str) -> dict[str, Any]:
+        """Return the full measurement payload for one station."""
+        return await self._async_get_json(STATION_URL.format(station_id=station_id))
 
+    async def _async_get_catalog(self, gauge: str) -> SirStationCatalog:
+        """Fetch one public JSON catalog."""
+        data = await self._async_get_json(
+            STATIONS_URL.format(gauge=gauge), timeout=CATALOG_TIMEOUT
+        )
+        return parse_station_list(data)
+
+    async def async_get_stations(self) -> SirStationCatalog:
+        """Merge the general and complementary lists, preferring general names."""
         results = await asyncio.gather(
-            *(
-                self._async_get_stations_for_type(station_type)
-                for station_type in STATION_TYPES
-            ),
+            *(self._async_get_catalog(gauge) for gauge in CATALOG_GAUGES),
             return_exceptions=True,
         )
+        stations: dict[str, SirStation] = {}
+        incomplete = False
 
-        for result in results:
-            if isinstance(result, Exception):
+        for gauge, result in zip(CATALOG_GAUGES, results, strict=True):
+            if isinstance(result, SirToscanaApiError):
+                if not gauge:
+                    raise result
+                _LOGGER.warning("Unable to load SIR catalog %s: %s", gauge, result)
+                incomplete = True
                 continue
+            if isinstance(result, BaseException):
+                raise result
 
-            for station in result:
-                current = stations.get(station.station_id)
-                if current is None or len(station.name) < len(current.name):
-                    stations[station.station_id] = station
+            if result.incomplete:
+                _LOGGER.warning(
+                    "Skipped invalid SIR station records for %s", gauge or "all"
+                )
+                incomplete = True
 
-        if not stations:
-            raise SirToscanaConnectionError
+            for station in result.stations:
+                stations.setdefault(station.station_id, station)
 
-        return sorted(stations.values(), key=lambda station: station.name.casefold())
-
-    async def async_find_station(self, station_name: str) -> SirStation:
-        """Find one station by its published name, case-insensitively."""
-        requested = canonical_station_name(station_name)
-        if not requested:
-            raise SirToscanaStationNotFoundError
-
-        stations = await self.async_get_stations()
-
-        exact = [
-            station
-            for station in stations
-            if canonical_station_name(station.name) == requested
-        ]
-        if len(exact) == 1:
-            return exact[0]
-        if len(exact) > 1:
-            raise SirToscanaAmbiguousStationError
-
-        partial = [
-            station
-            for station in stations
-            if requested in canonical_station_name(station.name)
-        ]
-        if len(partial) == 1:
-            return partial[0]
-        if len(partial) > 1:
-            raise SirToscanaAmbiguousStationError
-
-        raise SirToscanaStationNotFoundError
-
-    async def _async_get_stations_for_type(
-        self,
-        station_type: str,
-    ) -> list[SirStation]:
-        """Read one SIR monitoring table."""
-        url = STATIONS_URL.format(station_type=station_type)
-
-        try:
-            async with asyncio.timeout(REQUEST_TIMEOUT):
-                response = await self._session.get(url)
-                response.raise_for_status()
-                text = await response.text()
-        except (TimeoutError, ClientError) as err:
-            raise SirToscanaConnectionError from err
-
-        return parse_station_list(text, station_type)
+        return SirStationCatalog(
+            sorted(stations.values(), key=lambda s: (s.name.casefold(), s.station_id)),
+            incomplete=incomplete,
+        )

@@ -10,11 +10,11 @@ CONF_DATA_TYPES = "data_types"
 
 BASE_URL = "https://www.sir.toscana.it/monitoraggio"
 STATION_URL = BASE_URL + "/actions.php?action=station&id={station_id}"
-STATIONS_URL = BASE_URL + "/stazioni.php?type={station_type}"
+STATIONS_URL = BASE_URL + "/actions.php?action=list&type_gauge={gauge}"
 
-# Public real-time monitoring tables currently verified on the SIR portal.
-# Mareographic stations are also present in the hydrometric table.
-# The same SIR tables are used to discover stations for the config flow.
+# The general catalog omits groundwater stations and some hydrometric sites.
+CATALOG_GAUGES = ("", "idro", "freati")
+
 SUPPORTED_DATA_TYPES = (
     "anemo",
     "radio",
@@ -23,9 +23,9 @@ SUPPORTED_DATA_TYPES = (
     "igro",
     "idro",
     "nivo",
+    "freati",
 )
-
-STATION_TYPES = SUPPORTED_DATA_TYPES
 
 DEFAULT_UPDATE_INTERVAL = timedelta(minutes=15)
 REQUEST_TIMEOUT = 20
+CATALOG_TIMEOUT = 35

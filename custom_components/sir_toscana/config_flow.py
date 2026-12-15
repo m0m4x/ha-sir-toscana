@@ -5,17 +5,21 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
-    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
 )
 
-from .api import SirStation, SirToscanaApi, SirToscanaApiError
+from .api import (
+    SirStation,
+    SirStationCatalog,
+    SirToscanaApi,
+    SirToscanaApiError,
+    SirToscanaInvalidResponseError,
+)
 from .const import (
     CONF_DATA_TYPES,
     CONF_STATION_ID,
@@ -30,7 +34,7 @@ class SirToscanaConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
-    _stations: list[SirStation] | None = None
+    _catalog: SirStationCatalog | None = None
     _selected_station: SirStation | None = None
     _available_data_types: list[str] | None = None
 
@@ -43,19 +47,34 @@ class SirToscanaConfigFlow(ConfigFlow, domain=DOMAIN):
         api = SirToscanaApi(async_get_clientsession(self.hass))
 
         try:
-            stations = await self._async_get_stations(api)
-        except SirToscanaApiError:
+            if self._catalog is None:
+                self._catalog = await api.async_get_stations()
+        except SirToscanaApiError as err:
             return self.async_show_form(
                 step_id="user",
                 data_schema=vol.Schema({}),
-                errors={"base": "cannot_connect"},
+                errors={
+                    "base": "invalid_catalog"
+                    if isinstance(err, SirToscanaInvalidResponseError)
+                    else "cannot_connect"
+                },
             )
 
-        stations_by_id = {station.station_id: station for station in stations}
+        stations = self._catalog.stations
+        if self._catalog.incomplete:
+            errors["base"] = "incomplete_catalog"
+        # Home Assistant displays the selected value verbatim in a searchable picker.
+        # Resolve the full label or a typed SIR code before contacting the station.
+        stations_by_label = {station.label: station for station in stations}
 
         if user_input is not None and CONF_STATION_ID in user_input:
-            station_id = str(user_input[CONF_STATION_ID])
-            station = stations_by_id.get(station_id)
+            selection = str(user_input[CONF_STATION_ID]).strip()
+            station = stations_by_label.get(selection)
+            if station is None:
+                station = next(
+                    (item for item in stations if item.station_id == selection.upper()),
+                    None,
+                )
 
             if station is None:
                 errors["base"] = "station_not_found"
@@ -82,19 +101,12 @@ class SirToscanaConfigFlow(ConfigFlow, domain=DOMAIN):
 
                         return await self.async_step_data_types()
 
-        station_options: list[SelectOptionDict] = [
-            SelectOptionDict(
-                label=f"{station.name} — {station.station_id}",
-                value=station.station_id,
-            )
-            for station in stations
-        ]
-
         schema = vol.Schema(
             {
-                vol.Required(CONF_STATION_ID): SelectSelector(
+                vol.Required(CONF_STATION_ID, default=""): SelectSelector(
                     SelectSelectorConfig(
-                        options=station_options,
+                        options=list(stations_by_label),
+                        custom_value=True,
                         mode=SelectSelectorMode.DROPDOWN,
                     )
                 )
@@ -166,13 +178,3 @@ class SirToscanaConfigFlow(ConfigFlow, domain=DOMAIN):
                 "station_name": self._selected_station.name,
             },
         )
-
-    async def _async_get_stations(
-        self,
-        api: SirToscanaApi,
-    ) -> list[SirStation]:
-        """Load the station list once for this config flow."""
-        if self._stations is None:
-            self._stations = await api.async_get_stations()
-
-        return self._stations
