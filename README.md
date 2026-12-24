@@ -19,9 +19,9 @@
 
 **Ogni 15 minuti** Home Assistant invia una sola richiesta per stazione, condivisa da tutti i sensori. La frequenza delle rilevazioni dipende dalla stazione e dallo strumento.
 
-## Aggiornamento alla 0.3.0
+## Acquisizione dei dati
 
-La ricerca delle stazioni passa dalle tabelle HTML a `actions.php?action=list`. L’integrazione unisce il [catalogo generale](https://www.sir.toscana.it/monitoraggio/actions.php?action=list&type_gauge=) agli elenchi di [idrometria](https://www.sir.toscana.it/monitoraggio/actions.php?action=list&type_gauge=idro) e [freatimetria](https://www.sir.toscana.it/monitoraggio/actions.php?action=list&type_gauge=freati), che includono stazioni assenti dall’elenco generale. Le tre richieste avvengono in parallelo solo quando aggiungi una stazione.
+La ricerca delle stazioni avviene mediante i cataloghi JSON esposti dall'endpoint `actions.php?action=list`. L’integrazione unisce il [catalogo generale](https://www.cfr.toscana.it/monitoraggio/actions.php?action=list&type_gauge=) agli elenchi di [idrometria](https://www.cfr.toscana.it/monitoraggio/actions.php?action=list&type_gauge=idro) e [freatimetria](https://www.cfr.toscana.it/monitoraggio/actions.php?action=list&type_gauge=freati), che includono stazioni assenti dall’elenco generale. Le tre richieste avvengono in parallelo solo quando aggiungi una stazione.
 
 **Aggiorna e riavvia Home Assistant.** Le configurazioni esistenti conservano nomi, tipologie selezionate e identificativi delle entità. Le misure continuano a provenire da `actions.php?action=station`. Non occorre aggiungere di nuovo le stazioni.
 
@@ -43,7 +43,7 @@ Scarica lo ZIP dei sorgenti dall’[ultima release](https://github.com/m0m4x/ha-
 [![Aggiungi SIR CFR Toscana a Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=sir_toscana)
 
 1. Apri **Impostazioni → Dispositivi e servizi → Aggiungi integrazione** e cerca **SIR CFR Toscana**.
-2. Cerca per nome, comune, sigla della provincia o codice SIR. Seleziona una voce dall’elenco e premi **Invia**. Per le stazioni omonime verifica il codice `TOS…`.
+2. Cerca per nome, comune, sigla della provincia o codice identificativo della stazione. Seleziona una voce dall’elenco e premi **Invia**. Per le stazioni omonime verifica il codice `TOS…`.
 3. Scegli almeno una tipologia e premi **Invia**. Home Assistant preseleziona tutte quelle disponibili per la stazione.
 4. Ripeti la procedura per ogni altra stazione. Ogni stazione corrisponde a un dispositivo.
 
@@ -53,11 +53,11 @@ Scarica lo ZIP dei sorgenti dall’[ultima release](https://github.com/m0m4x/ha-
 
 ## Come leggere i sensori
 
-Per [Prato Università](https://www.sir.toscana.it/monitoraggio/actions.php?action=station&id=TOS01001205), selezionando vento, temperatura e umidità, ottieni quattro misure e tre sensori diagnostici. Il vento ha due misure, velocità e direzione, con la stessa ora di rilevazione.
+Per [Prato Università](https://www.cfr.toscana.it/monitoraggio/actions.php?action=station&id=TOS01001205), selezionando vento, temperatura e umidità, ottieni quattro misure e tre sensori diagnostici. Il vento ha due misure, velocità e direzione, con la stessa ora di rilevazione.
 
 <img src="https://raw.githubusercontent.com/m0m4x/ha-sir-toscana/main/docs/images/device-overview.png" width="460" alt="Misure e orari di rilevazione di Prato Università">
 
-- In **Diagnostica** trovi la data e l’ora dell’ultima misura di ciascuno strumento. Il SIR pubblica i [dati di monitoraggio](https://www.sir.toscana.it/termometria-pub) in ora solare e senza validazione. L’integrazione mantiene l’orario della fonte.
+- In **Diagnostica** trovi la data e l’ora dell’ultima misura di ciascuno strumento. Il SIR pubblica i [dati di monitoraggio](https://www.cfr.toscana.it/termometria-pub) in ora solare e senza validazione. L’integrazione mantiene l’orario della fonte.
 - Lo stato **Sconosciuto** indica che nella risposta della stazione manca il valore o il campo. L’integrazione non ripropone la misura precedente. Anche la data convenzionale del 1° gennaio 1970 viene ignorata.
 - Lo stato **Non disponibile** indica che l’aggiornamento della stazione è fallito. Home Assistant riprova al ciclo successivo.
 
@@ -71,6 +71,6 @@ Se il problema persiste, cerca `custom_components.sir_toscana` in **Impostazioni
 
 ## Fonti e licenza
 
-I dati provengono dal [Servizio Idrologico Regionale della Toscana](https://www.sir.toscana.it/). Gli endpoint del portale possono cambiare. Il progetto è indipendente dalla Regione Toscana.
+I dati provengono dal [Servizio Idrologico Regionale – Centro Funzionale Regionale della Toscana](https://www.cfr.toscana.it/). Gli endpoint del portale possono cambiare. Il progetto è indipendente dalla Regione Toscana.
 
 Codice distribuito con [licenza MIT](https://github.com/m0m4x/ha-sir-toscana/blob/main/LICENSE) · [Cronologia delle versioni](https://github.com/m0m4x/ha-sir-toscana/blob/main/CHANGELOG.md)

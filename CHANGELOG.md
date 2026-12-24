@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- Ripristinata la comunicazione con il servizio regionale mediante l'aggiornamento degli endpoint al dominio `www.cfr.toscana.it` ([#2](https://github.com/m0m4x/ha-sir-toscana/issues/2), [#3](https://github.com/m0m4x/ha-sir-toscana/pull/3)).
+- Aggiornati i riferimenti al portale nella documentazione.
+- Le configurazioni esistenti rimangono invariate.
+
+Grazie a @de666 per la segnalazione del nuovo indirizzo e a @iw5edv per la correzione.
+
 ## 0.3.0
 
 - L’elenco delle stazioni usa i cataloghi JSON del SIR. Le stazioni con lo stesso nome restano distinte grazie al codice SIR. [Segnalazione #1](https://github.com/m0m4x/ha-sir-toscana/issues/1)
