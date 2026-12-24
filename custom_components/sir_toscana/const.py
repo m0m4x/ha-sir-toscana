@@ -8,7 +8,7 @@ CONF_STATION_ID = "station_id"
 CONF_STATION_NAME = "station_name"
 CONF_DATA_TYPES = "data_types"
 
-BASE_URL = "https://www.sir.toscana.it/monitoraggio"
+BASE_URL = "https://www.cfr.toscana.it/monitoraggio"
 STATION_URL = BASE_URL + "/actions.php?action=station&id={station_id}"
 STATIONS_URL = BASE_URL + "/actions.php?action=list&type_gauge={gauge}"
 
